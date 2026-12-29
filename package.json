@@ -1,6 +1,6 @@
 {
   "name": "claude-code-cost",
-  "version": "1.9.2",
+  "version": "1.9.3",
   "description": "Cost dashboard for Claude Code usage",
   "main": "server.js",
   "type": "commonjs",
