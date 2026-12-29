@@ -1960,29 +1960,16 @@ function median(sorted) {
   return sorted[Math.floor(sorted.length / 2)];
 }
 
-// A cache burst is a main-loop turn that wrote far more cache than the session normally does:
-// the prompt prefix was invalidated (edited system prompt, compaction, new tool set, long gap) and
-// had to be re-cached. Relative to the session median so a chatty session and a heavy one both
-// surface their own outliers; the absolute floor drops noise in tiny sessions.
-const CACHE_BURST_RATIO = 4;
-const CACHE_BURST_MIN_TOKENS = 20000;
 const SUBAGENT_COSTLY_USD = 1;
 const MARKER_KINDS = {
-  burst: { cls: '', label: 'cache burst' },
+  break: { cls: '', label: 'cache break' },
   compaction: { cls: 'compact', label: 'compaction' },
   agent: { cls: 'agent', label: 'subagent' },
   costlyAgent: { cls: 'agent costly', label: 'subagent', suffix: ` ≥ ${formatCost(SUBAGENT_COSTLY_USD)}` },
   workflow: { cls: 'workflow', label: 'workflow' },
 };
 
-// A compaction explains the burst on the turn that follows it, so that turn is labelled
-// `compaction`; `burst` is left for the re-caches with no boundary behind them.
 function notableEvents(messages) {
-  const writes = messages
-    .filter((m) => !m._subagent && m.cacheCreationTokens > 0)
-    .map((m) => m.cacheCreationTokens)
-    .sort((a, b) => a - b);
-  const threshold = writes.length < 5 ? Infinity : Math.max(CACHE_BURST_MIN_TOKENS, median(writes) * CACHE_BURST_RATIO);
   return messages.flatMap((m, i) => {
     if (m.compaction) {
       const c = m.compaction;
@@ -1994,8 +1981,10 @@ function notableEvents(messages) {
       const tip = `#${m.index} · ${sa.agentType}${sa.description ? ` · ${sa.description}` : ''} · ${formatCost(m.cost)}`;
       return [{ i, kind: m.cost >= SUBAGENT_COSTLY_USD ? 'costlyAgent' : 'agent', tip }];
     }
-    if (!sa && m.cacheCreationTokens >= threshold) {
-      return [{ i, kind: 'burst', tip: `#${m.index} · cache write ${formatTokens(m.cacheCreationTokens)}` }];
+    const b = m.cacheBreak;
+    if (b) {
+      const tip = `#${m.index} · cache break after ${formatDuration(b.idleMinutes)}${b.modelChanged ? ', new model' : ''} · wrote ${formatTokens(b.writeTokens)} again · ${formatCost(b.writeCost)}`;
+      return [{ i, kind: 'break', tip }];
     }
     return [];
   });

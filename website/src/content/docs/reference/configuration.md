@@ -56,8 +56,8 @@ At startup the server fetches model prices from LiteLLM. It fetches them again a
 | `projects` | Projects by cost. |
 | `sessions [<project>] [--match <text>]` | Sessions by cost, with their ids. With no `<project>`, the sessions of every project. `<project>` is a name, part of a name, or the encoded folder name. `--match` keeps only the sessions whose title (the name set with `/rename`) has the text, in any case, and the total covers only those. |
 | `agents` | Subagents grouped by the skill that started them, else by agent type, with runs, total, average per run, and the costliest run's session and agent ids. Workflow agents group apart. |
-| `session <id>` | One session: totals, subagents, and the costliest turns. |
-| `agent <session> <agent id>` | One subagent of a session. |
+| `session <id>` | One session: totals, compactions, cache breaks, subagents by type, and the costliest subagents and turns. |
+| `agent <session> <agent id>` | One subagent of a session: totals, cache breaks, and the costliest turns. |
 | `limits [--refresh]` | Plan usage limits. |
 
 Every command takes `--json` (the API response), `--top <n>` (rows per list, default 5), and `--dir <config dir>`.

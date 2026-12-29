@@ -66,6 +66,63 @@ describe('transcript file cache', () => {
     assert.deepEqual(expected.agent.map((m) => m.outputTokens), [40, 3]);
   });
 
+  it('prices a compaction summary by its text, not by the context left after it', async () => {
+    const summary = (content) => ({ type: 'user', isCompactSummary: true, timestamp: ts(4), message: { role: 'user', content } });
+    const at = (lines) => [...sessionLines.slice(0, 5), ...lines, ...sessionLines.slice(5)];
+    const compaction = async (id, lines) => {
+      writeSession(`C--${id}`, id, text(at(lines)), '');
+      return (await detail(id)).session.messages.find((m) => m.compaction).compaction;
+    };
+    const none = await compaction('nosummary', []);
+    const asText = await compaction('summary', [summary('x'.repeat(250))]);
+    const asBlocks = await compaction('blocks', [summary([{ type: 'text', text: 'x'.repeat(250) }])]);
+    assert.equal(none.summaryTokens, null);
+    assert.equal(asText.summaryTokens, 100);
+    assert.equal(asBlocks.estCost, asText.estCost);
+    assert.ok(asText.estCost > 0);
+    const outputPrice = 15e-6;
+    assert.ok(Math.abs(none.estCost - asText.estCost - 400 * outputPrice) < 1e-9);
+  });
+
+  it('prices 1-hour cache writes at twice the input price', async () => {
+    const withWrite = (id, cacheCreation) => {
+      const t = turn(1, id, 0);
+      Object.assign(t.message.usage, { input_tokens: 0, cache_read_input_tokens: 0, cache_creation_input_tokens: 1000, ...cacheCreation });
+      return t;
+    };
+    const costOf = async (id, t) => {
+      writeSession(`C--${id}`, id, text([t]), '');
+      return (await detail(id)).session.totalCost;
+    };
+    const near = (a, b) => assert.ok(Math.abs(a - b) < 1e-9, `${a} is not ${b}`);
+    near(await costOf('w5m', withWrite('w5m', {})), 1000 * 3.75e-6);
+    near(await costOf('w1h', withWrite('w1h', { cache_creation: { ephemeral_1h_input_tokens: 1000 } })), 1000 * 6e-6);
+    near(await costOf('wmix', withWrite('wmix', { cache_creation: { ephemeral_1h_input_tokens: 400 } })), 600 * 3.75e-6 + 400 * 6e-6);
+    near(await costOf('wbig', withWrite('wbig', { cache_creation: { ephemeral_1h_input_tokens: 5000 } })), 1000 * 6e-6);
+  });
+
+  it('marks a cache break, and not a first turn, a big read or a compaction', async () => {
+    const at = (min, id, write, read, model = MODEL) => ({
+      type: 'assistant', timestamp: `2026-01-01T${String(10 + Math.floor(min / 60)).padStart(2, '0')}:${String(min % 60).padStart(2, '0')}:00.000Z`, requestId: `req_${id}`,
+      message: { id: `msg_${id}`, model, usage: { input_tokens: 0, output_tokens: 1, cache_creation_input_tokens: write, cache_read_input_tokens: read }, content: [] },
+    });
+    writeSession('C--breaks', 'breaks', text([
+      at(0, 'first', 40_000, 0),
+      at(1, 'bigread', 50_000, 40_000),
+      at(2, 'normal', 1_000, 90_000),
+      at(122, 'idle', 80_000, 12_000),
+      { type: 'system', subtype: 'compact_boundary', timestamp: '2026-01-01T12:03:00.000Z', compactMetadata: { trigger: 'auto', preTokens: 92_000, postTokens: 30_000 } },
+      at(124, 'compacted', 30_000, 10_000),
+      at(125, 'model', 41_000, 0, 'claude-opus-4-20250514'),
+    ]), text(agentLines));
+    const { session } = await detail('breaks');
+    const breaks = session.messages.filter((m) => m.cacheBreak).map((m) => m.cacheBreak);
+    assert.deepEqual(breaks.map((b) => [b.idleMinutes, b.modelChanged, b.writeTokens]), [[120, false, 80_000], [1, true, 41_000]]);
+    assert.equal(session.cacheBreaks.count, 2);
+    assert.ok(Math.abs(session.cacheBreaks.totalCost - (80_000 * 3.75e-6 + 41_000 * 1.875e-5)) < 1e-9);
+    assert.deepEqual(session.agentGroups.map((g) => [g.kind, g.runs]), [['agent', 1]]);
+  });
+
   it('reads a file again from the start when it shrinks', async () => {
     const files = writeSession('C--shrink', 'shrink', text(sessionLines), text(agentLines));
     assert.equal((await detail('shrink')).session.messages.filter((m) => !m._subagent).length, 4);

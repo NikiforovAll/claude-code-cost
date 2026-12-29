@@ -83,9 +83,10 @@ cost = input        × input price
      + cache reads  × cache-read price
 ```
 
-Two rules change this:
+Three rules change this:
 
 - **200K tier.** Claude Code Cost checks each token kind on its own. If a turn has more than 200,000 tokens of one kind and the model has an `*_above_200k_tokens` price, the tokens past 200,000 use that price. The first 200,000 use the base price.
+- **1-hour cache.** Claude Code writes the cache of a main session with a 1-hour lifetime, which costs more than the default 5 minutes. Claude Code Cost prices those tokens (`cache_creation.ephemeral_1h_input_tokens`) at the model's `cache_creation_input_token_cost_above_1hr` price. A model without that price uses twice its input price.
 - **Fast mode.** If `usage.speed` is `fast`, Claude Code Cost multiplies the turn cost by the model's `provider_specific_entry.fast` factor. The bundled table sets this to 6 for Claude Opus 4. A model with no factor uses 1.
 
 If a transcript line has a `costUSD` value, Claude Code Cost uses that value as is and skips the formula.
@@ -109,7 +110,7 @@ Now say the same turn read 250,000 tokens from cache. The first 200,000 cost $0.
 When Claude Code compacts a conversation, the transcript records the boundary but not the usage of the summary call. Claude Code Cost estimates that call:
 
 - Input: the whole pre-compaction context, priced as a cache read.
-- Output: the post-compaction size.
+- Output: the logged summary text, at 2.5 characters per token. That ratio comes from 13 summary calls with recorded usage. If the transcript has no summary text, the post-compaction size, which is higher because it also counts the kept messages.
 
 The session detail shows this value as "estimate, not in total". It does not add it to any total.
 

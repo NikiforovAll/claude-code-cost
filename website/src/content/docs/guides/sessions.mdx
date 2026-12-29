@@ -108,9 +108,9 @@ A session with more than 25 messages gets a range brush between the charts and t
 - Scroll the mouse wheel over the track to pan.
 - With the track focused, press <kbd>←</kbd> or <kbd>→</kbd> to pan one step (a tenth of the window), <kbd>Shift+←</kbd> or <kbd>Shift+→</kbd> to pan a full window, and <kbd>Home</kbd> or <kbd>End</kbd> to go to the start or end.
 
-The track has markers for cache bursts, compactions, and Workflow spans. The label above the track counts each kind. Click a marker to center the window on it.
+The track has markers for cache breaks, compactions, and Workflow spans. The label above the track counts each kind. Click a marker to center the window on it.
 
-A cache burst is a main-loop turn that wrote much more cache than usual for this session. Its cache write is at least 20,000 tokens and at least 4 times the session median cache write. The brush looks for bursts only when the session has 5 or more main-loop turns that wrote cache. The turn right after a compaction gets a compaction marker instead.
+A cache break is a turn that wrote old context to the cache again, for example because the cache expired in a long pause. Its cache write is at least 20,000 tokens and at least half of the turn's context, and it read back less than half of the context of the turn before it. The marker's tooltip shows the pause before the turn and the cost of the write. The turn right after a compaction gets a compaction marker instead.
 
 If the window is at the end of the session, it stays there when new messages arrive. If you moved it back, it stays where you put it.
 

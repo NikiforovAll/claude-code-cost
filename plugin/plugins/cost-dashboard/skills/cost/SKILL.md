@@ -27,11 +27,13 @@ Use the first that exists:
 | `projects` | Projects by cost |
 | `sessions [<project>]` | Sessions by cost, with their ids; `--match <title>` |
 | `agents` | Subagents by skill or agent type: runs, total, average |
-| `session <id>` | One session: totals, subagents, costliest turns |
-| `agent <session id> <agent id>` | One subagent of a session |
+| `session <id>` | One session: totals, cache breaks, subagents by type, costliest turns |
+| `agent <session id> <agent id>` | One subagent of a session, with the same lines |
 | `limits` | Plan usage limits: the 5-hour and weekly windows |
 
 Most commands take `--range` (`today`, `24h`, `<n>d`) and `--json`. `help <command>` prints the flags of the installed binary: read it before you use a flag.
+
+When no command gives the breakdown (cost per day of a session, per compaction segment, two sessions compared), read [recipes.md](recipes.md) and compute it from `--json`.
 
 ## Answer
 
