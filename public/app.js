@@ -243,6 +243,10 @@ function focusPreviousRow(view) {
 
 // #region URL_STATE
 
+// A Kanban pane that shows one session's cost shares sessionStorage with the hub's Cost tab: same origin, same top page.
+// Only the tab keeps its place there. A pane always opens on a link.
+const inPane = window.parent !== window.top;
+
 function getUrlState() {
   let p = new URLSearchParams(window.location.search);
   if (!p.has('view') && !p.has('session') && !p.has('project')) {
@@ -500,7 +504,7 @@ function updateUrl() {
   if (currentAgentId) p.set('agent', currentAgentId);
   const qs = p.toString();
   history.replaceState(null, '', qs ? `?${qs}` : '/');
-  sessionStorage.setItem('cc-cost:nav', qs);
+  if (!inPane) sessionStorage.setItem('cc-cost:nav', qs);
 }
 
 // #endregion
